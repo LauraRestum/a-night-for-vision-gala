@@ -228,6 +228,7 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .zoomable { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; position: relative; border-radius: 4px; }
 .zoom-hint { position: absolute; right: .4rem; bottom: .4rem; background: rgba(0,0,0,.75); color: #fff; font-size: 1rem; font-weight: 600; padding: .2rem .5rem; border-radius: 999px; }
 .lb { position: fixed; inset: 0; z-index: 400; background: #000; display: flex; flex-direction: column; }
+html:not([data-env-theme="hc"]) .lb { --focus: #FFFFFF; } /* viewer is always black: keep the focus ring visible in the light theme */
 .lb-top, .lb-bot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .6rem 1rem; color: #fff; background: #000; }
 .lb-top { padding-top: calc(.6rem + env(safe-area-inset-top, 0px)); }
 .lb-bot { padding-bottom: calc(.6rem + env(safe-area-inset-bottom, 0px)); flex-wrap: wrap; }
@@ -271,7 +272,8 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .dock-in { max-width: 40rem; margin: 0 auto; padding-inline: 1rem; }
 .mini { display: grid; grid-template-columns: 1fr auto; gap: .75rem; align-items: center; padding-block: .75rem; border-bottom: 1px solid var(--line); }
 .mini-title { min-width: 0; }
-.mini-title b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-title { overflow-wrap: break-word; } /* never one letter per line, even at 200% text */
+.mini-title b { display: block; } /* wraps rather than cutting the title off on narrow phones */
 .mini-ctrls { display: flex; gap: .4rem; }
 .icon-btn { min-width: 44px; min-height: 44px; border-radius: 50%; border: 1px solid var(--ctl); background: transparent; cursor: pointer; font-weight: 700; display: grid; place-items: center; }
 .icon-btn.main { background: var(--red); border-color: var(--red); color: var(--on-red); }
@@ -292,7 +294,22 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 /* Large text, short screens: nothing sticky should eat the viewport */
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
-html[data-env-zoom] .mini-title b { white-space: normal; }
+/* large text: title on its own row, controls below, so the player never fills the screen */
+html[data-env-zoom="3"] .mini, html[data-env-zoom="4"] .mini, html[data-env-zoom="5"] .mini { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 8px; }
+html[data-env-zoom="3"] .tabs, html[data-env-zoom="4"] .tabs, html[data-env-zoom="5"] .tabs { padding-block: 8px; }
+/* phone turned sideways: player and Home/Give share one row so the story stays readable */
+@media (max-height: 30rem) and (min-width: 36rem) {
+  .dock-in { display: flex; align-items: center; gap: .75rem; }
+  .mini, html[data-env-zoom] .mini { flex: 1 1 auto; min-width: 0; border-bottom: 0; grid-template-columns: minmax(0, 1fr) auto; padding-block: 6px; }
+  .tabs { flex: 0 0 auto; grid-template-columns: auto auto; }
+  .tabs a { padding-inline: 20px; }
+  .mini[hidden] + .tabs { flex-grow: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* large text sideways: player on one row (title beside controls), Home and Give below */
+  html[data-env-zoom="3"] .dock-in, html[data-env-zoom="4"] .dock-in, html[data-env-zoom="5"] .dock-in { flex-wrap: wrap; row-gap: 0; }
+  html[data-env-zoom="3"] .mini, html[data-env-zoom="4"] .mini, html[data-env-zoom="5"] .mini { flex-basis: 100%; }
+  html[data-env-zoom="3"] .tabs, html[data-env-zoom="4"] .tabs, html[data-env-zoom="5"] .tabs { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 6px; }
+  html[data-env-zoom] .mini-title { line-height: 1.3; }
+}
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -1176,7 +1193,7 @@ let floor = 'all', mapMode = 'list';
 function spotsShown(){ return SPOTS.slice().sort((x, y) => x.n - y.n); }
 function renderMap(){
   $('#spotList').innerHTML = spotsShown().map(s =>
-    `<li><button class="spot" data-spot="${s.id}"><span class="pin" aria-hidden="true">${s.n}</span><span><b>${esc(s.name)}</b>${esc(s.short)} <span class="when">${esc(s.when || '')}</span></span></button></li>`).join('');
+    `<li><button class="spot" data-spot="${s.id}"><span class="pin" aria-hidden="true">${s.n}</span><span><b>${esc(s.name)}</b><span class="vh">, </span>${esc(s.short)}<span class="vh">.</span> <span class="when">${esc(s.when || '')}</span></span></button></li>`).join('');
   const shown = spotsShown();
   const by = id => SPOTS.find(x => x.id === id);
   const room = (id, cls) => { const r = by(id); return `<button class="room ${cls}" data-spot="${r.id}"><span class="pin" aria-hidden="true">${r.n}</span><b>${esc(r.name)}</b></button>`; };
@@ -1228,7 +1245,7 @@ function markHeard(n){ heard.add(n); store.set('gala-heard', [...heard]); }
 function renderStories(){
   $('#storyList').innerHTML = STORIES.map(s =>
     `<li><a class="story-card" href="#story${s.n}" data-autoplay="${s.n}">${s.images ? `<img class="thumb" src="${s.images[0].src}" alt="">` : `<span class="num" aria-hidden="true">i</span>`}
-      <span><b>${esc(s.name)}</b>${esc(s.hook)}${heard.has(s.n) ? '<span class="heard"> &middot; Heard</span>' : ''}<span class="audio-tag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Audio</span></span>
+      <span><b>${esc(s.name)}</b><span class="vh">, </span>${esc(s.hook)}${heard.has(s.n) ? '<span class="heard"> &middot; Heard</span>' : ''}<span class="audio-tag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Audio</span></span>
       <span class="vh">. ${s.looks ? 'Opens the story and plays a description of ' + esc(s.name) + '.' : 'Opens the story.'}</span><span aria-hidden="true">&rarr;</span></a></li>`).join('');
 }
 function words(t){
@@ -1377,6 +1394,9 @@ $('#videoList').innerHTML = VIDEOS.map((v, i) =>
     ${v.ad ? `<a class="btn" href="${esc(v.ad)}" target="_blank" rel="noopener">Watch ${esc(v.title)} with audio description<span class="vh"> (opens in a new tab)</span></a>`
            : ''}
     <a class="btn ghost" href="#give">Support this work<span class="vh">: ${esc(v.title)}</span></a></li>`).join('');
+
+/* Program lineup links promise audio description only once that video's link is in VIDEOS */
+$$('#pane-evening a[href="#watch"]').forEach(a => { const t = a.querySelector('.vh'), v = t && VIDEOS.find(x => ': ' + x.title === t.textContent); if (v && !v.ad) a.firstChild.textContent = 'About this video'; });
 
 /* ============ give ============ */
 if (GIVE_URL) { const g = $('#giveLink'); g.href = GIVE_URL; g.target = '_blank'; g.rel = 'noopener'; g.removeAttribute('aria-disabled'); }
