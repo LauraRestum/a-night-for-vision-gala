@@ -15,7 +15,7 @@
   var r = document.documentElement;
   r.setAttribute('lang','en');
   r.setAttribute('data-env-theme', ['dark','light','hc'].indexOf(p.theme) > -1 ? p.theme : (matchMedia('(prefers-contrast: more)').matches ? 'hc' : 'dark'));
-  ['zoom','motion','underline','lines'].forEach(function(k){ if (p[k]) r.setAttribute('data-env-' + k, p[k]); });
+  ['zoom','motion','underline','lines'].forEach(function(k){ if (p[k] && !(k === 'zoom' && p[k] === '1')) r.setAttribute('data-env-' + k, p[k]); });
 }catch(e){ document.documentElement.setAttribute('data-env-theme','dark'); }})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -56,12 +56,14 @@ html[data-env-zoom="5"] { font-size: 200%; }
 /* very large text on narrow phones: let long words wrap, keep side margins at a fixed size */
 html[data-env-zoom="4"], html[data-env-zoom="5"] { overflow-wrap: anywhere; }
 html[data-env-zoom="4"] :is(.wrap, .top-in, .dock-in, .panel, .story-card, .spot, .sheet, .a11y), html[data-env-zoom="5"] :is(.wrap, .top-in, .dock-in, .panel, .story-card, .spot, .sheet, .a11y) { padding-inline: 16px; }
+/* very large text: buttons that wrap to several lines stay rounded rectangles, not circles that crowd the words */
+html[data-env-zoom="4"] :is(.btn, .pill, .seg button), html[data-env-zoom="5"] :is(.btn, .pill, .seg button) { border-radius: 24px; padding-inline: 16px; }
 html[data-env-lines="wide"] body { line-height: 1.9; }
 html[data-env-lines="wide"] .read { line-height: 2.1; }
 html[data-env-lines="wide"] .read span.now { line-height: 1.7; }
 html[data-env-underline="on"] a { text-decoration: underline !important; }
 
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 6rem; scroll-padding-bottom: 10rem; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 6rem; scroll-padding-bottom: calc(var(--dock-h, 9rem) + 1rem); }
 * { box-sizing: border-box; }
 button, a, input, summary { touch-action: manipulation; } /* no double-tap page zoom on controls */
 [hidden] { display: none !important; }
@@ -70,14 +72,14 @@ body {
   font-family: var(--font); font-size: 1.0625rem; line-height: 1.6; font-weight: 400;
   -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 0 11rem; }
+.wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 0 max(11rem, calc(var(--dock-h, 0px) + 2rem)); }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.skip { position: absolute; left: 1rem; top: -100px; z-index: 300; background: var(--red); color: var(--on-red);
+.skip { position: absolute; left: 1rem; top: 0; transform: translateY(-110%); z-index: 300; background: var(--red); color: var(--on-red);
   padding: .75rem 1.25rem; font-weight: 700; text-decoration: none; border-radius: 2px; }
-.skip:focus { top: calc(env(safe-area-inset-top, 0px) + .75rem); }
+.skip:focus { top: calc(env(safe-area-inset-top, 0px) + .75rem); transform: none; }
 
 /* Header */
 .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: var(--stage);
@@ -269,10 +271,11 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; background: var(--stage); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom, 0px); }
 .dock-in { max-width: 40rem; margin: 0 auto; padding-inline: 1rem; }
-.mini { display: grid; grid-template-columns: 1fr auto; gap: .75rem; align-items: center; padding-block: .75rem; border-bottom: 1px solid var(--line); }
-.mini-title { min-width: 0; }
+/* the controls drop under the title when there is no room beside it (large text, narrow phones) */
+.mini { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; justify-content: space-between; padding-block: .75rem; border-bottom: 1px solid var(--line); }
+.mini-title { min-width: 0; flex: 1 1 8rem; }
 .mini-title b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mini-ctrls { display: flex; gap: .4rem; }
+.mini-ctrls { display: flex; gap: .4rem; flex: 0 0 auto; }
 .icon-btn { min-width: 44px; min-height: 44px; border-radius: 50%; border: 1px solid var(--ctl); background: transparent; cursor: pointer; font-weight: 700; display: grid; place-items: center; }
 .icon-btn.main { background: var(--red); border-color: var(--red); color: var(--on-red); }
 .icon-btn svg { width: 20px; height: 20px; fill: currentColor; }
@@ -293,6 +296,18 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
 html[data-env-zoom] .mini-title b { white-space: normal; }
+/* large text or a short screen: keep the player bar compact so it never covers the page */
+html[data-env-zoom] .mini, html[data-env-zoom] .tabs { padding-block: 6px; }
+html[data-env-zoom] .tabs a { min-height: 44px; }
+html[data-env-zoom] .mini-title b, html[data-env-zoom] #miniSub { display: inline; }
+html[data-env-zoom] #miniSub::before { content: " \00B7\0020"; content: " \00B7\0020" / ""; }
+@media (max-height: 30rem) {
+  .mini { padding-block: 6px; }
+  .mini-title b, #miniSub { display: inline; }
+  .mini-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #miniSub::before { content: " \00B7\0020"; content: " \00B7\0020" / ""; }
+  .tabs a { min-height: 44px; }
+}
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -1291,7 +1306,7 @@ $('#jumpForm').addEventListener('submit', e => {
 const LB = (() => {
   const box = $('#lb'), img = $('#lbImg'), stage = $('#lbStage');
   let list = [], i = 0, sc = 1, tx = 0, ty = 0, ret = null;
-  const ptrs = new Map(); let pinch0 = 0, sc0 = 1, last = null, tapT = 0;
+  const ptrs = new Map(); let pinch0 = 0, sc0 = 1, last = null, tapT = 0, down = null, multi = false;
   function apply(){
     /* keep the photo inside the frame: it can only be dragged as far as its zoomed edge */
     const mx = Math.max(0, (img.offsetWidth * sc - stage.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * sc - stage.clientHeight) / 2);
@@ -1317,6 +1332,7 @@ const LB = (() => {
     stage.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); sc0 = sc; }
     last = { x: e.clientX, y: e.clientY };
+    if (ptrs.size === 1) { down = { x: e.clientX, y: e.clientY }; multi = false; } else multi = true;
     const now = Date.now(); if (now - tapT < 300) setScale(sc > 1 ? 1 : 2.5); tapT = now;
   });
   stage.addEventListener('pointermove', e => {
@@ -1325,7 +1341,14 @@ const LB = (() => {
     else if (sc > 1 && last) { tx += e.clientX - last.x; ty += e.clientY - last.y; apply(); }
     last = { x: e.clientX, y: e.clientY };
   });
-  const up = e => { ptrs.delete(e.pointerId); if (!ptrs.size) last = null; };
+  /* a single tap on a zoomed photo brings that spot to the center, so moving around never needs a drag */
+  const up = e => {
+    if (e.type === 'pointerup' && ptrs.size === 1 && !multi && down && sc > 1 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) {
+      const r = stage.getBoundingClientRect();
+      tx -= e.clientX - (r.left + r.width / 2); ty -= e.clientY - (r.top + r.height / 2); apply();
+    }
+    ptrs.delete(e.pointerId); if (!ptrs.size) { last = null; down = null; }
+  };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
   stage.addEventListener('wheel', e => { e.preventDefault(); setScale(sc * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
   document.addEventListener('keydown', e => {
@@ -1378,6 +1401,12 @@ $('#videoList').innerHTML = VIDEOS.map((v, i) =>
            : ''}
     <a class="btn ghost" href="#give">Support this work<span class="vh">: ${esc(v.title)}</span></a></li>`).join('');
 
+/* program lineup: only promise audio description for videos that have it (VIDEOS[].ad) */
+$$('.lineup li.video a[href="#watch"]').forEach(a => {
+  const t = $('.vh', a), title = t ? t.textContent.replace(/^:\s*/, '') : '', v = VIDEOS.find(x => x.title === title);
+  if (v && !v.ad) a.firstChild.textContent = 'About this video';
+});
+
 /* ============ give ============ */
 if (GIVE_URL) { const g = $('#giveLink'); g.href = GIVE_URL; g.target = '_blank'; g.rel = 'noopener'; g.removeAttribute('aria-disabled'); }
 $('#giveLink').addEventListener('click', e => { if (!GIVE_URL) { e.preventDefault(); announce('The giving link is not added yet.'); } });
@@ -1412,7 +1441,7 @@ const A_KEY = 'env-gala-a11y', root = document.documentElement;
 let prefs = store.get(A_KEY, {});
 if (!prefs.motion && matchMedia('(prefers-reduced-motion: reduce)').matches) prefs.motion = 'reduce';
 function applyPrefs(){
-  ['zoom','motion','underline','lines'].forEach(k => prefs[k] ? root.setAttribute('data-env-' + k, prefs[k]) : root.removeAttribute('data-env-' + k));
+  ['zoom','motion','underline','lines'].forEach(k => prefs[k] && !(k === 'zoom' && prefs[k] === '1') ? root.setAttribute('data-env-' + k, prefs[k]) : root.removeAttribute('data-env-' + k));
   root.setAttribute('data-env-theme', prefs.theme || (matchMedia('(prefers-contrast: more)').matches ? 'hc' : 'dark'));
   $$('[data-set]').forEach(b => b.setAttribute('aria-pressed', String((prefs[b.dataset.set] || (b.dataset.set === 'theme' ? 'dark' : '1')) === b.dataset.val)));
   $$('[data-toggle]').forEach(b => b.setAttribute('aria-pressed', String(prefs[b.dataset.toggle] === (b.dataset.on || 'on'))));
@@ -1441,6 +1470,9 @@ function stepZoom(d){
 $('#textUp').onclick = () => stepZoom(1);
 $('#textDown').onclick = () => stepZoom(-1);
 $('#a11yReset').onclick = () => { prefs = {}; store.set(A_KEY, prefs); applyPrefs(); announce('Settings reset'); };
+
+/* keep the page's scroll padding equal to the bottom bar, so a focused control is never hidden behind it */
+if ('ResizeObserver' in window) new ResizeObserver(() => root.style.setProperty('--dock-h', $('.dock').offsetHeight + 'px')).observe($('.dock'));
 
 /* ============ boot ============ */
 applyPrefs(); renderMap(); renderStories();
