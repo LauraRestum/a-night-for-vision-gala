@@ -179,7 +179,7 @@ p { margin: 0 0 1rem; max-width: 65ch; }
 .fp-enter span::before { content: "\2191  "; content: "\2191  " / ""; }
 .r-stairs { flex-direction: row; min-height: 3.5rem; width: 100%; }
 .spots { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
-.spot { width: 100%; text-align: left; display: grid; grid-template-columns: 2.25rem 1fr; gap: .75rem;
+.spot { width: 100%; text-align: left; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: .75rem;
   background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; cursor: pointer; }
 .spot:hover { border-color: var(--red); }
 .spot .pin { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--red); color: var(--on-red); display: grid; place-items: center; font-weight: 700; }
@@ -498,7 +498,7 @@ html[data-env-motion="reduce"] *, html[data-env-motion="reduce"] *::before, html
         <p><em>Dinner by Scotch &amp; Sirloin. Refreshments by Blue Moon.</em></p>
       </div>
     </div>
-    <div role="tabpanel" id="pane-book" aria-labelledby="tab-book" hidden>
+    <div role="tabpanel" id="pane-book" aria-labelledby="tab-book" tabindex="0" hidden>
       <div class="stack">
         <section aria-labelledby="h-sponsors">
           <h2 class="h2" id="h-sponsors">Thank you to our sponsors</h2>
@@ -1155,7 +1155,8 @@ function route(){
   const m = h.match(/^story(\d+)$/);
   if (m) { view = 'story'; storyN = +m[1]; }
   if (!VIEWS.includes(view)) view = 'home';
-  closeSheet(true);
+  /* back button or gesture, or Play all moving on: close any open dialog so it never sits over a different page */
+  closeSheet(true); LB.close(true); closeA11y(true);
   $$('[data-view]').forEach(s => s.hidden = s.dataset.view !== view);
   if (view === 'story') openStory(storyN);
   if (view === 'stories') renderStories();
@@ -1307,8 +1308,8 @@ const LB = (() => {
     announce('Photo ' + (i + 1) + ' of ' + list.length + ': ' + im.alt);
   }
   function open(images, k, from){ list = images; ret = from; box.hidden = false; syncInert(); document.body.style.overflow = 'hidden'; show(k); $('#lbClose').focus(); }
-  function close(){ box.hidden = true; syncInert(); document.body.style.overflow = ''; if (ret) ret.focus(); }
-  $('#lbClose').onclick = close;
+  function close(silent){ if (box.hidden) return; box.hidden = true; syncInert(); document.body.style.overflow = ''; if (!silent && ret) ret.focus(); }
+  $('#lbClose').onclick = () => close();
   $('#lbIn').onclick = () => { setScale(sc * 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbOut').onclick = () => { setScale(sc / 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbPrev').onclick = () => show(i - 1);
@@ -1339,7 +1340,7 @@ const LB = (() => {
     else if (e.key === '-') setScale(sc / 1.5);
     else if (e.key === 'Tab') trap(box, e);
   });
-  return { open };
+  return { open, close };
 })();
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]'); if (!z || !currentStory) return;
@@ -1422,7 +1423,7 @@ function applyPrefs(){
 }
 let a11yReturn = null;
 function openA11y(){ a11yReturn = document.activeElement; $('#a11yScrim').hidden = false; syncInert(); $('#a11yTitle').setAttribute('tabindex','-1'); $('#a11yTitle').focus(); }
-function closeA11y(){ $('#a11yScrim').hidden = true; syncInert(); if (a11yReturn) a11yReturn.focus(); }
+function closeA11y(silent){ if ($('#a11yScrim').hidden) return; $('#a11yScrim').hidden = true; syncInert(); if (!silent && a11yReturn) a11yReturn.focus(); }
 $('#a11yOpen').onclick = openA11y;
 $('#a11yScrim').addEventListener('click', e => {
   const set = e.target.closest('[data-set]'), tog = e.target.closest('[data-toggle]');
