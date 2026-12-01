@@ -293,6 +293,29 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
 html[data-env-zoom] .mini-title b { white-space: normal; }
+/* large text: title on its own row above the controls, so the fixed player stays short and words never break letter by letter */
+html[data-env-zoom="3"] .mini, html[data-env-zoom="4"] .mini, html[data-env-zoom="5"] .mini { grid-template-columns: minmax(0, 1fr); gap: .4rem; padding-block: .5rem; }
+html[data-env-zoom="3"] .mini-ctrls, html[data-env-zoom="4"] .mini-ctrls, html[data-env-zoom="5"] .mini-ctrls { flex-wrap: wrap; }
+html[data-env-zoom] .mini-title { overflow-wrap: normal; }
+html[data-env-zoom] .mini-title #miniSub::before { content: " \B7  "; content: " \B7  " / ""; }
+html[data-env-zoom] .mini-title b { display: inline; }
+html[data-env-zoom="4"] .tabs, html[data-env-zoom="5"] .tabs { padding-block: .4rem; }
+html[data-env-zoom="4"] .tabs a, html[data-env-zoom="5"] .tabs a { min-height: 44px; }
+/* phone turned sideways: player and Home/Give share one row so the fixed bar leaves room to read */
+@media (max-height: 500px) and (min-width: 560px) {
+  .dock-in { display: flex; align-items: center; gap: .75rem; }
+  .mini { flex: 1; min-width: 0; border-bottom: 0; padding-block: .4rem; }
+  .tabs { flex: 0 0 auto; grid-template-columns: auto auto; padding-block: .4rem; }
+  .tabs a { padding-inline: 1.25rem; }
+}
+/* large text: the "Tap to enlarge" hint sits under the photo instead of covering it and its neighbor */
+html[data-env-zoom="3"] .zoom-hint, html[data-env-zoom="4"] .zoom-hint, html[data-env-zoom="5"] .zoom-hint { position: static; display: block; margin-top: .3rem; background: none; color: var(--ink); padding: 0; border-radius: 0; text-align: left; overflow-wrap: normal; }
+html[data-env-zoom="4"] .gallery, html[data-env-zoom="5"] .gallery { grid-template-columns: minmax(0, 1fr); }
+/* large text in the photo viewer: caption on its own full-width row, photo keeps room, viewer scrolls if the caption is long */
+html[data-env-zoom] .lb { overflow-y: auto; }
+html[data-env-zoom] .lb-cap { flex-basis: 100%; overflow-wrap: normal; }
+html[data-env-zoom] .lb-ctrls { flex-wrap: wrap; }
+html[data-env-zoom] .lb-stage { min-height: 45vh; min-height: 45dvh; }
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -643,7 +666,7 @@ const SPOTS = [
   { id:'dinner', when:'Open bar from 5:30 p.m. Program 6:30 to 8:30 p.m.', n:3, floor:'upper', name:'Great Hall', short:'Dinner, the evening program, chance drawing, open bar, and elevator',
     what:'Join us upstairs for dinner prepared by Scotch & Sirloin, followed by this evening\'s program and Fund-A-Need, our moment to come together in support of Envision\'s work. Once upstairs, continue straight ahead. The program begins at 6:30 p.m., dinner is served at 7:00 p.m., Fund-A-Need begins at 7:30 p.m., and the evening concludes at 8:30 p.m. During cocktail hour, from 5:30 to 6:30 p.m., passed appetizers include pancetta boats, crab salad on a phyllo cup, and mini meatballs in pastry cups. Dinner begins with a spring mix salad with tomato, cucumber, feta cheese, and walnuts, topped with an herbal dressing. The entr\u00e9e is sliced Sterling Silver roasted tenderloin topped with a crab cake and finished with a B\u00e9arnaise sauce, accompanied by herbal roasted potatoes, grilled asparagus, and carrots. For dessert, enjoy a flourless chocolate cake topped with chocolate ganache and a chocolate mousse.',
     audio:'audio/05-dinner-and-program.mp3', directions:['Go up the stairs.', 'At the top, you are in the Great Hall. Dinner is straight ahead.', 'The elevator is on the left side of the Great Hall.'] },
-  { id:'stairs', when:'Opens at 5:30 p.m.', n:5, floor:'upper', name:'Bottom of the Stairs', short:'Photo booth',
+  { id:'stairs', when:'Opens at 5:30 p.m.', n:5, floor:'lower', name:'Bottom of the Stairs', short:'Photo booth',
     what:'At the foot of the stairs, step into our photo booth and capture a memory from this evening.',
     audio:null, directions:['The photo booth is at the bottom of the stairs, before you head up to the Great Hall.'] }
 ];
@@ -1201,12 +1224,13 @@ function openSheet(id, from){
   const s = SPOTS.find(x => x.id === id); if (!s) return;
   sheetReturn = from;
   $('#sheetTitle').textContent = s.name;
+  $('#sheetClose').setAttribute('aria-label', 'Close ' + s.name);
   const dir = s.directions
     ? `<ol>${s.directions.map(d => `<li>${esc(d)}</li>`).join('')}</ol>`
     : '';
   $('#sheetBody').innerHTML =
     `<div class="row" style="margin-bottom:1rem"><button class="btn" id="sheetListen">Listen</button></div>
-     <p class="when-line"><strong>${esc(s.when || '')}</strong> &middot; Upstairs</p>
+     <p class="when-line"><strong>${esc(s.when || '')}</strong> &middot; ${s.floor === 'lower' ? 'Downstairs, near check-in' : 'Upstairs'}</p>
      <p class="lede">${esc(s.what)}</p>
      ${s.extra ? '<div class="row"><a class="btn ghost" href="#stories">Hear Through My Eyes</a><a class="btn ghost" href="#story7">Read Luke&rsquo;s story</a></div>' : ''}
      <h3>How to get there</h3>${dir}`;
