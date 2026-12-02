@@ -61,7 +61,8 @@ html[data-env-lines="wide"] .read { line-height: 2.1; }
 html[data-env-lines="wide"] .read span.now { line-height: 1.7; }
 html[data-env-underline="on"] a { text-decoration: underline !important; }
 
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 6rem; scroll-padding-bottom: 10rem; }
+/* keep keyboard focus clear of the pinned header and bottom bar; --top-h and --dock-h are measured by the script */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--top-h, 6rem) + .75rem); scroll-padding-bottom: calc(var(--dock-h, 10rem) + .75rem); }
 * { box-sizing: border-box; }
 button, a, input, summary { touch-action: manipulation; } /* no double-tap page zoom on controls */
 [hidden] { display: none !important; }
@@ -70,14 +71,14 @@ body {
   font-family: var(--font); font-size: 1.0625rem; line-height: 1.6; font-weight: 400;
   -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 0 11rem; }
+.wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 0 max(11rem, calc(var(--dock-h, 0px) + 2rem)); }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.skip { position: absolute; left: 1rem; top: -100px; z-index: 300; background: var(--red); color: var(--on-red);
+.skip { position: absolute; left: 1rem; top: 0; transform: translateY(-110%); z-index: 300; background: var(--red); color: var(--on-red);
   padding: .75rem 1.25rem; font-weight: 700; text-decoration: none; border-radius: 2px; }
-.skip:focus { top: calc(env(safe-area-inset-top, 0px) + .75rem); }
+.skip:focus { top: calc(env(safe-area-inset-top, 0px) + .75rem); transform: none; }
 
 /* Header */
 .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: var(--stage);
@@ -269,6 +270,8 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; background: var(--stage); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom, 0px); }
 .dock-in { max-width: 40rem; margin: 0 auto; padding-inline: 1rem; }
+.dock.dock-flow { position: static; }
+html:has(.dock-flow) .wrap { padding-block-end: 2rem; }
 .mini { display: grid; grid-template-columns: 1fr auto; gap: .75rem; align-items: center; padding-block: .75rem; border-bottom: 1px solid var(--line); }
 .mini-title { min-width: 0; }
 .mini-title b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -293,6 +296,12 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
 html[data-env-zoom] .mini-title b { white-space: normal; }
+/* large text: title on its own row above the controls, so names are not split mid-word */
+html[data-env-zoom="3"] .mini, html[data-env-zoom="4"] .mini, html[data-env-zoom="5"] .mini { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+html[data-env-zoom="3"] .mini-title, html[data-env-zoom="4"] .mini-title, html[data-env-zoom="5"] .mini-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; }
+html[data-env-zoom] .mini-title b { overflow-wrap: normal; }
+/* phone turned sideways: player and Home/Give share one row so the bar stays short */
+@media (max-height: 30rem) and (min-width: 40rem) { .dock-in { max-width: 60rem; display: flex; align-items: center; gap: 1rem; } .mini { flex: 1; min-width: 0; border-bottom: 0; } .tabs { flex: 0 0 16rem; } }
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -1145,6 +1154,19 @@ if ('mediaSession' in navigator) {
   });
 }
 
+/* ============ fixed bars: tell the page how tall they are ============ */
+(() => {
+  const top = $('.top'), dock = $('.dock'), rs = document.documentElement.style;
+  const measure = () => {
+    /* like the header at large text: if the bar would cover too much of the screen, it sits at the end of the page instead */
+    dock.classList.toggle('dock-flow', dock.offsetHeight > innerHeight * 0.4);
+    rs.setProperty('--dock-h', (dock.classList.contains('dock-flow') ? 0 : dock.offsetHeight) + 'px');
+    rs.setProperty('--top-h', (getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0) + 'px');
+  };
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(measure); ro.observe(top); ro.observe(dock); }
+  addEventListener('resize', measure); measure();
+})();
+
 /* ============ router ============ */
 const VIEWS = ['home','welcome','map','stories','story','program','watch','give'];
 let currentStory = null;
@@ -1155,7 +1177,8 @@ function route(){
   const m = h.match(/^story(\d+)$/);
   if (m) { view = 'story'; storyN = +m[1]; }
   if (!VIEWS.includes(view)) view = 'home';
-  closeSheet(true);
+  /* the Back gesture or button can change the page while a dialog is open: close it */
+  closeSheet(true); LB.close(true); if (!$('#a11yScrim').hidden) { $('#a11yScrim').hidden = true; syncInert(); }
   $$('[data-view]').forEach(s => s.hidden = s.dataset.view !== view);
   if (view === 'story') openStory(storyN);
   if (view === 'stories') renderStories();
@@ -1307,8 +1330,8 @@ const LB = (() => {
     announce('Photo ' + (i + 1) + ' of ' + list.length + ': ' + im.alt);
   }
   function open(images, k, from){ list = images; ret = from; box.hidden = false; syncInert(); document.body.style.overflow = 'hidden'; show(k); $('#lbClose').focus(); }
-  function close(){ box.hidden = true; syncInert(); document.body.style.overflow = ''; if (ret) ret.focus(); }
-  $('#lbClose').onclick = close;
+  function close(silent){ if (box.hidden) return; box.hidden = true; syncInert(); document.body.style.overflow = ''; if (ret && !silent) ret.focus(); }
+  $('#lbClose').onclick = () => close();
   $('#lbIn').onclick = () => { setScale(sc * 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbOut').onclick = () => { setScale(sc / 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbPrev').onclick = () => show(i - 1);
@@ -1339,7 +1362,7 @@ const LB = (() => {
     else if (e.key === '-') setScale(sc / 1.5);
     else if (e.key === 'Tab') trap(box, e);
   });
-  return { open };
+  return { open, close };
 })();
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]'); if (!z || !currentStory) return;
