@@ -179,10 +179,11 @@ p { margin: 0 0 1rem; max-width: 65ch; }
 .fp-enter span::before { content: "\2191  "; content: "\2191  " / ""; }
 .r-stairs { flex-direction: row; min-height: 3.5rem; width: 100%; }
 .spots { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
-.spot { width: 100%; text-align: left; display: grid; grid-template-columns: 2.25rem 1fr; gap: .75rem;
+.spot { width: 100%; text-align: left; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: .75rem;
   background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; cursor: pointer; }
 .spot:hover { border-color: var(--red); }
 .spot .pin { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--red); color: var(--on-red); display: grid; place-items: center; font-weight: 700; }
+.spot > span { min-width: 0; } /* 320px wide, 200% text, wide spacing: wrap instead of running off screen */
 .spot b { display: block; font-size: 1.125rem; }
 .spot .when { display: block; font-weight: 600; color: var(--red-text); margin-top: .2rem; }
 
@@ -279,7 +280,9 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .tabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; padding-block: .6rem; }
 .tabs a { min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-weight: 700; text-decoration: none; border: 1px solid var(--line); }
 .tabs a.give { background: var(--red); border-color: var(--red); color: var(--on-red); }
-.tabs a[aria-current="page"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* current page: a ring drawn as a shadow, so the keyboard focus outline still shows on top of it */
+.tabs a[aria-current="page"] { box-shadow: 0 0 0 2px var(--stage), 0 0 0 4px var(--ink); }
+.tabs a[aria-current="page"]:focus-visible { outline-offset: 6px; }
 
 /* Accessibility dialog */
 .a11y-scrim { position: fixed; inset: 0; z-index: 250; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; padding: 1rem; }
@@ -312,7 +315,8 @@ html[data-env-zoom] .fp-enter { grid-column: 1 / -1; }
   .btn, .icon-btn.main { border-color: ButtonText; }
   .read span.now { outline: 2px solid Highlight; }
   .read .w.cur { outline: 2px solid Highlight; forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .tabs a[aria-current="page"] { outline-color: Highlight; }
+  .tabs a[aria-current="page"] { outline: 2px solid Highlight; outline-offset: 2px; }
+  .tabs a[aria-current="page"]:focus-visible { outline: 3px solid CanvasText; outline-offset: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
