@@ -61,7 +61,7 @@ html[data-env-lines="wide"] .read { line-height: 2.1; }
 html[data-env-lines="wide"] .read span.now { line-height: 1.7; }
 html[data-env-underline="on"] a { text-decoration: underline !important; }
 
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 6rem; scroll-padding-bottom: 10rem; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 6rem; scroll-padding-bottom: max(10rem, calc(var(--dock-h, 0px) + 1rem)); }
 * { box-sizing: border-box; }
 button, a, input, summary { touch-action: manipulation; } /* no double-tap page zoom on controls */
 [hidden] { display: none !important; }
@@ -70,7 +70,7 @@ body {
   font-family: var(--font); font-size: 1.0625rem; line-height: 1.6; font-weight: 400;
   -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 0 11rem; }
+.wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 0 max(11rem, calc(var(--dock-h, 0px) + 2rem)); }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
@@ -293,6 +293,25 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
 html[data-env-zoom] .mini-title b { white-space: normal; }
+/* Large text on a phone: the player's title gets its own line above the controls, so words are
+   never split letter by letter and the player stays a small band at the bottom of the screen */
+html[data-env-zoom="3"] .mini, html[data-env-zoom="4"] .mini, html[data-env-zoom="5"] .mini { grid-template-columns: minmax(0, 1fr); gap: .4rem; padding-block: .5rem; }
+html[data-env-zoom="3"] .mini-title, html[data-env-zoom="4"] .mini-title, html[data-env-zoom="5"] .mini-title { overflow-wrap: break-word; }
+html[data-env-zoom="3"] .mini-title > *, html[data-env-zoom="4"] .mini-title > *, html[data-env-zoom="5"] .mini-title > * { display: inline; }
+html[data-env-zoom="3"] #miniSub::before, html[data-env-zoom="4"] #miniSub::before, html[data-env-zoom="5"] #miniSub::before { content: " \00B7  "; content: " \00B7  " / ""; }
+/* Short screens (a phone turned sideways, or a browser zoomed to 400%): player and Home/Give share one row */
+@media (max-height: 30rem) {
+  .dock-in { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; }
+  .mini { flex: 1 1 16rem; border-bottom: 0; padding-block: .4rem; }
+  .tabs { flex: 1 1 12rem; }
+}
+/* Very short screens, or large text on a sideways phone: the bar sits at the end of the page
+   instead of covering it (the phone's lock screen controls still pause the audio) */
+@media (max-height: 20rem) { .dock { position: static; } .wrap { padding-bottom: 2rem; } }
+@media (max-height: 30rem) {
+  html[data-env-zoom="3"] .dock, html[data-env-zoom="4"] .dock, html[data-env-zoom="5"] .dock { position: static; }
+  html[data-env-zoom="3"] .wrap, html[data-env-zoom="4"] .wrap, html[data-env-zoom="5"] .wrap { padding-bottom: 2rem; }
+}
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -967,7 +986,7 @@ const live = $('#live');
 /* While a dialog is open, everything behind it is inert for keyboard and screen readers */
 function syncInert(){
   const open = ['#sheetScrim', '#a11yScrim', '#lb'].some(q => !$(q).hidden);
-  ['.top', '#main', '.dock'].forEach(q => $(q).toggleAttribute('inert', open));
+  ['.skip', '.top', '#main', '.dock'].forEach(q => $(q).toggleAttribute('inert', open));
 }
 function announce(msg){ live.textContent = ''; setTimeout(()=>{ live.textContent = msg; }, 60); }
 const store = {
@@ -1176,7 +1195,7 @@ let floor = 'all', mapMode = 'list';
 function spotsShown(){ return SPOTS.slice().sort((x, y) => x.n - y.n); }
 function renderMap(){
   $('#spotList').innerHTML = spotsShown().map(s =>
-    `<li><button class="spot" data-spot="${s.id}"><span class="pin" aria-hidden="true">${s.n}</span><span><b>${esc(s.name)}</b>${esc(s.short)} <span class="when">${esc(s.when || '')}</span></span></button></li>`).join('');
+    `<li><button class="spot" data-spot="${s.id}"><span class="pin" aria-hidden="true">${s.n}</span><span><b>${esc(s.name)}</b><span class="vh">, </span>${esc(s.short)}<span class="vh">.</span> <span class="when">${esc(s.when || '')}</span></span></button></li>`).join('');
   const shown = spotsShown();
   const by = id => SPOTS.find(x => x.id === id);
   const room = (id, cls) => { const r = by(id); return `<button class="room ${cls}" data-spot="${r.id}"><span class="pin" aria-hidden="true">${r.n}</span><b>${esc(r.name)}</b></button>`; };
@@ -1228,8 +1247,7 @@ function markHeard(n){ heard.add(n); store.set('gala-heard', [...heard]); }
 function renderStories(){
   $('#storyList').innerHTML = STORIES.map(s =>
     `<li><a class="story-card" href="#story${s.n}" data-autoplay="${s.n}">${s.images ? `<img class="thumb" src="${s.images[0].src}" alt="">` : `<span class="num" aria-hidden="true">i</span>`}
-      <span><b>${esc(s.name)}</b>${esc(s.hook)}${heard.has(s.n) ? '<span class="heard"> &middot; Heard</span>' : ''}<span class="audio-tag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Audio</span></span>
-      <span class="vh">. ${s.looks ? 'Opens the story and plays a description of ' + esc(s.name) + '.' : 'Opens the story.'}</span><span aria-hidden="true">&rarr;</span></a></li>`).join('');
+      <span><b>${esc(s.name)}</b><span class="vh">, </span>${esc(s.hook)}${heard.has(s.n) ? '<span class="heard"><span aria-hidden="true"> &middot;</span><span class="vh">.</span> Heard</span>' : ''}<span class="audio-tag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Audio</span></span><span class="vh">. ${s.looks ? 'Opens the story and plays a description of ' + esc(s.name) + '.' : 'Opens the story.'}</span><span aria-hidden="true">&rarr;</span></a></li>`).join('');
 }
 function words(t){
   let out = '', last = 0;
@@ -1397,9 +1415,10 @@ document.addEventListener('click', e => {
 function trap(container, e){
   const f = $$('button:not([hidden]), a[href], input', container).filter(x => x.offsetParent !== null);
   if (!f.length) return;
-  const first = f[0], last = f[f.length - 1];
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  /* focus can also sit on the dialog's heading (where it lands on open): treat that as the start */
+  const first = f[0], last = f[f.length - 1], at = f.indexOf(document.activeElement);
+  if (e.shiftKey && at <= 0) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (at === -1 || at === f.length - 1)) { e.preventDefault(); first.focus(); }
 }
 document.addEventListener('keydown', e => {
   const a = $('#a11yScrim'), s = $('#sheetScrim');
@@ -1441,6 +1460,13 @@ function stepZoom(d){
 $('#textUp').onclick = () => stepZoom(1);
 $('#textDown').onclick = () => stepZoom(-1);
 $('#a11yReset').onclick = () => { prefs = {}; store.set(A_KEY, prefs); applyPrefs(); announce('Settings reset'); };
+
+/* ============ bottom bar height ============ */
+/* With large text the bar can grow tall: keep the end of each page, and whatever has keyboard
+   focus, scrolled clear of it */
+function syncDock(){ const d = $('.dock'); document.documentElement.style.setProperty('--dock-h', (getComputedStyle(d).position === 'fixed' ? d.offsetHeight : 0) + 'px'); }
+if ('ResizeObserver' in window) new ResizeObserver(syncDock).observe($('.dock'));
+addEventListener('resize', syncDock);
 
 /* ============ boot ============ */
 applyPrefs(); renderMap(); renderStories();
