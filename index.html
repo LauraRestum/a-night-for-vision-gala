@@ -15,7 +15,7 @@
   var r = document.documentElement;
   r.setAttribute('lang','en');
   r.setAttribute('data-env-theme', ['dark','light','hc'].indexOf(p.theme) > -1 ? p.theme : (matchMedia('(prefers-contrast: more)').matches ? 'hc' : 'dark'));
-  ['zoom','motion','underline','lines'].forEach(function(k){ if (p[k]) r.setAttribute('data-env-' + k, p[k]); });
+  ['zoom','motion','underline','lines'].forEach(function(k){ if (p[k] && !(k === 'zoom' && p[k] === '1')) r.setAttribute('data-env-' + k, p[k]); });
 }catch(e){ document.documentElement.setAttribute('data-env-theme','dark'); }})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -292,7 +292,17 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 /* Large text, short screens: nothing sticky should eat the viewport */
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
-html[data-env-zoom] .mini-title b { white-space: normal; }
+/* Larger text: the player stacks (title above controls) so the title gets the full width instead of
+   breaking letter by letter, the title stops at two lines (the full name is on the page and in the
+   accessible name), and the whole bar never grows past most of the screen */
+html[data-env-zoom] .mini-title b { white-space: normal; overflow-wrap: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+@media (max-width: 40em) {
+  html[data-env-zoom] .mini { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding-block: .5rem; }
+  html[data-env-zoom] .mini-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6em; }
+  html[data-env-zoom] .mini-ctrls { justify-content: space-between; }
+  html[data-env-zoom] .tabs { padding-block: .4rem; }
+}
+.dock { max-height: 70vh; max-height: 70dvh; overflow-y: auto; overscroll-behavior: contain; }
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -1176,7 +1186,7 @@ let floor = 'all', mapMode = 'list';
 function spotsShown(){ return SPOTS.slice().sort((x, y) => x.n - y.n); }
 function renderMap(){
   $('#spotList').innerHTML = spotsShown().map(s =>
-    `<li><button class="spot" data-spot="${s.id}"><span class="pin" aria-hidden="true">${s.n}</span><span><b>${esc(s.name)}</b>${esc(s.short)} <span class="when">${esc(s.when || '')}</span></span></button></li>`).join('');
+    `<li><button class="spot" data-spot="${s.id}"><span class="pin" aria-hidden="true">${s.n}</span><span><b>${esc(s.name)}</b><span class="vh">, </span>${esc(s.short)}<span class="vh">.</span> <span class="when">${esc(s.when || '')}</span></span></button></li>`).join('');
   const shown = spotsShown();
   const by = id => SPOTS.find(x => x.id === id);
   const room = (id, cls) => { const r = by(id); return `<button class="room ${cls}" data-spot="${r.id}"><span class="pin" aria-hidden="true">${r.n}</span><b>${esc(r.name)}</b></button>`; };
@@ -1228,8 +1238,8 @@ function markHeard(n){ heard.add(n); store.set('gala-heard', [...heard]); }
 function renderStories(){
   $('#storyList').innerHTML = STORIES.map(s =>
     `<li><a class="story-card" href="#story${s.n}" data-autoplay="${s.n}">${s.images ? `<img class="thumb" src="${s.images[0].src}" alt="">` : `<span class="num" aria-hidden="true">i</span>`}
-      <span><b>${esc(s.name)}</b>${esc(s.hook)}${heard.has(s.n) ? '<span class="heard"> &middot; Heard</span>' : ''}<span class="audio-tag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Audio</span></span>
-      <span class="vh">. ${s.looks ? 'Opens the story and plays a description of ' + esc(s.name) + '.' : 'Opens the story.'}</span><span aria-hidden="true">&rarr;</span></a></li>`).join('');
+      <span><b>${esc(s.name)}</b><span class="vh">, </span>${esc(s.hook)}${heard.has(s.n) ? '<span class="heard"> &middot; Heard</span>' : ''}<span class="audio-tag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Audio</span></span>
+      <span class="vh">${/[.!?:]$/.test(s.hook) ? '' : '.'} ${s.looks ? 'Opens the story and plays a description of ' + esc(s.name) + '.' : 'Opens the story.'}</span><span aria-hidden="true">&rarr;</span></a></li>`).join('');
 }
 function words(t){
   let out = '', last = 0;
@@ -1412,6 +1422,7 @@ const A_KEY = 'env-gala-a11y', root = document.documentElement;
 let prefs = store.get(A_KEY, {});
 if (!prefs.motion && matchMedia('(prefers-reduced-motion: reduce)').matches) prefs.motion = 'reduce';
 function applyPrefs(){
+  if (prefs.zoom === '1') delete prefs.zoom; /* 100% is the standard size: no zoom attribute, same layout as a first visit */
   ['zoom','motion','underline','lines'].forEach(k => prefs[k] ? root.setAttribute('data-env-' + k, prefs[k]) : root.removeAttribute('data-env-' + k));
   root.setAttribute('data-env-theme', prefs.theme || (matchMedia('(prefers-contrast: more)').matches ? 'hc' : 'dark'));
   $$('[data-set]').forEach(b => b.setAttribute('aria-pressed', String((prefs[b.dataset.set] || (b.dataset.set === 'theme' ? 'dark' : '1')) === b.dataset.val)));
