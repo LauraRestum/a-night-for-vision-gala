@@ -556,7 +556,7 @@ html[data-env-motion="reduce"] *, html[data-env-motion="reduce"] *::before, html
 <div class="dock">
   <div class="dock-in">
     <div class="mini" id="mini" role="region" aria-label="Audio player" hidden>
-      <div class="mini-title"><span class="vh">Now playing:</span><b id="miniTitle"></b><span id="miniSub"></span></div>
+      <div class="mini-title"><span class="vh">Current audio: </span><b id="miniTitle"></b><span id="miniSub"></span></div>
       <div class="mini-ctrls">
         <button class="icon-btn" id="miniBack" aria-label="Back one sentence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6v12L2 12zM22 6v12l-9-6z"/></svg></button>
         <button class="icon-btn main" id="miniPlay" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true" id="miniIcon"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
@@ -1155,7 +1155,7 @@ function route(){
   const m = h.match(/^story(\d+)$/);
   if (m) { view = 'story'; storyN = +m[1]; }
   if (!VIEWS.includes(view)) view = 'home';
-  closeSheet(true);
+  closeSheet(true); LB.close(true); closeA11y(true); /* phone Back button: never leave a dialog open over the new page */
   $$('[data-view]').forEach(s => s.hidden = s.dataset.view !== view);
   if (view === 'story') openStory(storyN);
   if (view === 'stories') renderStories();
@@ -1257,7 +1257,9 @@ function syncStory(){
   $$('#storyText .w.cur').forEach(w => w.classList.remove('cur'));
   const sentNow = mine && $('#storyText > p > span.now');
   if (sentNow) { let cw = null; for (const w of sentNow.children) { if (+w.dataset.s <= st.pos) cw = w; else break; } if (cw) cw.classList.add('cur'); }
-  $('#storyPlay').textContent = mine && st.playing ? 'Pause' : (mine && st.idx > 0 ? 'Resume' : 'Play');
+  const pl = mine && st.playing ? 'Pause' : (mine && st.idx > 0 ? 'Resume' : 'Play');
+  $('#storyPlay').textContent = pl;
+  if (currentStory) $('#storyPlay').setAttribute('aria-label', pl + ' ' + (currentStory.n === 0 ? 'the introduction' : currentStory.name + '’s story'));
   const now = sentNow;
   if (now && st.playing) { const r = now.getBoundingClientRect(); if (r.top < 80 || r.bottom > innerHeight - 180) now.scrollIntoView({ block: 'center', behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches || root.getAttribute('data-env-motion') === 'reduce') ? 'auto' : 'smooth' }); }
 }
@@ -1265,7 +1267,7 @@ Player.on(syncStory);
 function playStory(s, chain){
   Player.play(s, { onEnd: done => {
     markHeard(done.n);
-    if (chain) { const nx = STORIES[STORIES.indexOf(STORIES.find(x => x.n === done.n)) + 1]; if (nx) { location.hash = 'story' + nx.n; playStory(nx, true); } }
+    if (chain) { const nx = STORIES[STORIES.indexOf(STORIES.find(x => x.n === done.n)) + 1]; if (nx) { if (location.hash === '#story' + done.n) location.hash = 'story' + nx.n; playStory(nx, true); } /* a guest who has moved to another page stays there */ }
   }});
 }
 $('#storyPlay').onclick = () => {
@@ -1307,8 +1309,8 @@ const LB = (() => {
     announce('Photo ' + (i + 1) + ' of ' + list.length + ': ' + im.alt);
   }
   function open(images, k, from){ list = images; ret = from; box.hidden = false; syncInert(); document.body.style.overflow = 'hidden'; show(k); $('#lbClose').focus(); }
-  function close(){ box.hidden = true; syncInert(); document.body.style.overflow = ''; if (ret) ret.focus(); }
-  $('#lbClose').onclick = close;
+  function close(silent){ if (box.hidden) return; box.hidden = true; syncInert(); document.body.style.overflow = ''; if (!silent && ret) ret.focus(); }
+  $('#lbClose').onclick = () => close();
   $('#lbIn').onclick = () => { setScale(sc * 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbOut').onclick = () => { setScale(sc / 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbPrev').onclick = () => show(i - 1);
@@ -1339,7 +1341,7 @@ const LB = (() => {
     else if (e.key === '-') setScale(sc / 1.5);
     else if (e.key === 'Tab') trap(box, e);
   });
-  return { open };
+  return { open, close };
 })();
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]'); if (!z || !currentStory) return;
@@ -1422,7 +1424,7 @@ function applyPrefs(){
 }
 let a11yReturn = null;
 function openA11y(){ a11yReturn = document.activeElement; $('#a11yScrim').hidden = false; syncInert(); $('#a11yTitle').setAttribute('tabindex','-1'); $('#a11yTitle').focus(); }
-function closeA11y(){ $('#a11yScrim').hidden = true; syncInert(); if (a11yReturn) a11yReturn.focus(); }
+function closeA11y(silent){ if ($('#a11yScrim').hidden) return; $('#a11yScrim').hidden = true; syncInert(); if (!silent && a11yReturn) a11yReturn.focus(); }
 $('#a11yOpen').onclick = openA11y;
 $('#a11yScrim').addEventListener('click', e => {
   const set = e.target.closest('[data-set]'), tog = e.target.closest('[data-toggle]');
