@@ -75,7 +75,7 @@ a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.skip { position: absolute; left: 1rem; top: -100px; z-index: 300; background: var(--red); color: var(--on-red);
+.skip { position: absolute; left: 1rem; top: -100vh; z-index: 300; background: var(--red); color: var(--on-red);
   padding: .75rem 1.25rem; font-weight: 700; text-decoration: none; border-radius: 2px; }
 .skip:focus { top: calc(env(safe-area-inset-top, 0px) + .75rem); }
 
@@ -292,7 +292,14 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 /* Large text, short screens: nothing sticky should eat the viewport */
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
+/* larger text: stack the player (name on top, controls below) so the bottom bar never covers the page */
 html[data-env-zoom] .mini-title b { white-space: normal; }
+@media (max-width: 40rem) {
+  html[data-env-zoom] .mini { grid-template-columns: minmax(0, 1fr); gap: .4rem; padding-block: .5rem; }
+  html[data-env-zoom] .mini-title { line-height: 1.3; }
+  html[data-env-zoom] .mini-ctrls { justify-content: space-between; }
+  html[data-env-zoom] .tabs { padding-block: .4rem; }
+}
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -643,7 +650,7 @@ const SPOTS = [
   { id:'dinner', when:'Open bar from 5:30 p.m. Program 6:30 to 8:30 p.m.', n:3, floor:'upper', name:'Great Hall', short:'Dinner, the evening program, chance drawing, open bar, and elevator',
     what:'Join us upstairs for dinner prepared by Scotch & Sirloin, followed by this evening\'s program and Fund-A-Need, our moment to come together in support of Envision\'s work. Once upstairs, continue straight ahead. The program begins at 6:30 p.m., dinner is served at 7:00 p.m., Fund-A-Need begins at 7:30 p.m., and the evening concludes at 8:30 p.m. During cocktail hour, from 5:30 to 6:30 p.m., passed appetizers include pancetta boats, crab salad on a phyllo cup, and mini meatballs in pastry cups. Dinner begins with a spring mix salad with tomato, cucumber, feta cheese, and walnuts, topped with an herbal dressing. The entr\u00e9e is sliced Sterling Silver roasted tenderloin topped with a crab cake and finished with a B\u00e9arnaise sauce, accompanied by herbal roasted potatoes, grilled asparagus, and carrots. For dessert, enjoy a flourless chocolate cake topped with chocolate ganache and a chocolate mousse.',
     audio:'audio/05-dinner-and-program.mp3', directions:['Go up the stairs.', 'At the top, you are in the Great Hall. Dinner is straight ahead.', 'The elevator is on the left side of the Great Hall.'] },
-  { id:'stairs', when:'Opens at 5:30 p.m.', n:5, floor:'upper', name:'Bottom of the Stairs', short:'Photo booth',
+  { id:'stairs', when:'Opens at 5:30 p.m.', n:5, floor:'lower', name:'Bottom of the Stairs', short:'Photo booth',
     what:'At the foot of the stairs, step into our photo booth and capture a memory from this evening.',
     audio:null, directions:['The photo booth is at the bottom of the stairs, before you head up to the Great Hall.'] }
 ];
@@ -1155,7 +1162,8 @@ function route(){
   const m = h.match(/^story(\d+)$/);
   if (m) { view = 'story'; storyN = +m[1]; }
   if (!VIEWS.includes(view)) view = 'home';
-  closeSheet(true);
+  /* the phone's Back gesture changes the page: close anything open over it so nothing is left stuck */
+  closeSheet(true); LB.close(true); if (!$('#a11yScrim').hidden) { $('#a11yScrim').hidden = true; syncInert(); }
   $$('[data-view]').forEach(s => s.hidden = s.dataset.view !== view);
   if (view === 'story') openStory(storyN);
   if (view === 'stories') renderStories();
@@ -1206,7 +1214,7 @@ function openSheet(id, from){
     : '';
   $('#sheetBody').innerHTML =
     `<div class="row" style="margin-bottom:1rem"><button class="btn" id="sheetListen">Listen</button></div>
-     <p class="when-line"><strong>${esc(s.when || '')}</strong> &middot; Upstairs</p>
+     <p class="when-line"><strong>${esc(s.when || '')}</strong> &middot; ${s.floor === 'lower' ? 'Downstairs' : 'Upstairs'}</p>
      <p class="lede">${esc(s.what)}</p>
      ${s.extra ? '<div class="row"><a class="btn ghost" href="#stories">Hear Through My Eyes</a><a class="btn ghost" href="#story7">Read Luke&rsquo;s story</a></div>' : ''}
      <h3>How to get there</h3>${dir}`;
@@ -1307,8 +1315,8 @@ const LB = (() => {
     announce('Photo ' + (i + 1) + ' of ' + list.length + ': ' + im.alt);
   }
   function open(images, k, from){ list = images; ret = from; box.hidden = false; syncInert(); document.body.style.overflow = 'hidden'; show(k); $('#lbClose').focus(); }
-  function close(){ box.hidden = true; syncInert(); document.body.style.overflow = ''; if (ret) ret.focus(); }
-  $('#lbClose').onclick = close;
+  function close(silent){ if (box.hidden) return; box.hidden = true; syncInert(); document.body.style.overflow = ''; if (ret && !silent) ret.focus(); }
+  $('#lbClose').onclick = () => close();
   $('#lbIn').onclick = () => { setScale(sc * 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbOut').onclick = () => { setScale(sc / 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbPrev').onclick = () => show(i - 1);
@@ -1339,7 +1347,7 @@ const LB = (() => {
     else if (e.key === '-') setScale(sc / 1.5);
     else if (e.key === 'Tab') trap(box, e);
   });
-  return { open };
+  return { open, close };
 })();
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]'); if (!z || !currentStory) return;
