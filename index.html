@@ -235,6 +235,9 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .lb-stage img { max-width: 100%; max-height: 100%; transform-origin: center center; user-select: none; -webkit-user-drag: none; cursor: grab; }
 .lb button { min-width: 48px; min-height: 48px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); background: transparent; color: #fff; font-size: 1.25rem; font-weight: 700; cursor: pointer; }
 .lb-cap { flex: 1; min-width: 0; font-size: 1rem; }
+/* the photo viewer is always black, so its focus ring must be light in every theme */
+.lb { --focus: #FFFFFF; }
+html[data-env-theme="hc"] .lb { --focus: #FFD400; }
 .lb-ctrls { display: flex; gap: .5rem; }
 .story-card .thumb { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; object-position: top; display: block; }
 .read { font-size: 1.1875rem; line-height: 1.75; }
@@ -271,7 +274,7 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .dock-in { max-width: 40rem; margin: 0 auto; padding-inline: 1rem; }
 .mini { display: grid; grid-template-columns: 1fr auto; gap: .75rem; align-items: center; padding-block: .75rem; border-bottom: 1px solid var(--line); }
 .mini-title { min-width: 0; }
-.mini-title b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-title b { display: block; overflow-wrap: anywhere; } /* wraps instead of cutting off ("What Aubree loo...") */
 .mini-ctrls { display: flex; gap: .4rem; }
 .icon-btn { min-width: 44px; min-height: 44px; border-radius: 50%; border: 1px solid var(--ctl); background: transparent; cursor: pointer; font-weight: 700; display: grid; place-items: center; }
 .icon-btn.main { background: var(--red); border-color: var(--red); color: var(--on-red); }
@@ -292,6 +295,17 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 /* Large text, short screens: nothing sticky should eat the viewport */
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
+/* Very short screens (browser zoomed to 400%, or a phone on its side with large text): the fixed
+   bottom bar would cover most of the page and hide whatever has keyboard focus, so it moves to the
+   end of the page instead. The player keeps working there and from the lock screen. */
+@media (max-height: 20rem) {
+  .dock { position: static; } .wrap { padding-bottom: 2rem; } html { scroll-padding-block: 1rem; }
+}
+@media (max-height: 30rem) {
+  html[data-env-zoom="4"] .dock, html[data-env-zoom="5"] .dock { position: static; }
+  html[data-env-zoom="4"] .wrap, html[data-env-zoom="5"] .wrap { padding-bottom: 2rem; }
+  html[data-env-zoom="4"], html[data-env-zoom="5"] { scroll-padding-block: 1rem; }
+}
 html[data-env-zoom] .mini-title b { white-space: normal; }
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
@@ -498,7 +512,7 @@ html[data-env-motion="reduce"] *, html[data-env-motion="reduce"] *::before, html
         <p><em>Dinner by Scotch &amp; Sirloin. Refreshments by Blue Moon.</em></p>
       </div>
     </div>
-    <div role="tabpanel" id="pane-book" aria-labelledby="tab-book" hidden>
+    <div role="tabpanel" id="pane-book" aria-labelledby="tab-book" tabindex="0" hidden>
       <div class="stack">
         <section aria-labelledby="h-sponsors">
           <h2 class="h2" id="h-sponsors">Thank you to our sponsors</h2>
@@ -1441,6 +1455,9 @@ function stepZoom(d){
 $('#textUp').onclick = () => stepZoom(1);
 $('#textDown').onclick = () => stepZoom(-1);
 $('#a11yReset').onclick = () => { prefs = {}; store.set(A_KEY, prefs); applyPrefs(); announce('Settings reset'); };
+
+/* Skip link: move focus without changing the address, so a reload or the Back button still lands on the same page */
+$('.skip').addEventListener('click', e => { e.preventDefault(); const m = $('#main'); m.focus({ preventScroll: true }); m.scrollIntoView(); });
 
 /* ============ boot ============ */
 applyPrefs(); renderMap(); renderStories();
