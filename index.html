@@ -61,7 +61,7 @@ html[data-env-lines="wide"] .read { line-height: 2.1; }
 html[data-env-lines="wide"] .read span.now { line-height: 1.7; }
 html[data-env-underline="on"] a { text-decoration: underline !important; }
 
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 6rem; scroll-padding-bottom: 10rem; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 6rem; scroll-padding-bottom: calc(var(--dock-h, 10rem) + 1rem); }
 * { box-sizing: border-box; }
 button, a, input, summary { touch-action: manipulation; } /* no double-tap page zoom on controls */
 [hidden] { display: none !important; }
@@ -70,14 +70,15 @@ body {
   font-family: var(--font); font-size: 1.0625rem; line-height: 1.6; font-weight: 400;
   -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 0 11rem; }
+.wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; padding-block: 0 max(11rem, calc(var(--dock-h, 0px) + 2rem)); }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.skip { position: absolute; left: 1rem; top: -100px; z-index: 300; background: var(--red); color: var(--on-red);
+/* hidden above the screen by its own height, so it stays out of sight even when large text wraps it to two lines */
+.skip { position: absolute; left: 1rem; right: 1rem; width: max-content; max-width: calc(100% - 2rem); top: 0; transform: translateY(calc(-100% - 20px)); z-index: 300; background: var(--red); color: var(--on-red);
   padding: .75rem 1.25rem; font-weight: 700; text-decoration: none; border-radius: 2px; }
-.skip:focus { top: calc(env(safe-area-inset-top, 0px) + .75rem); }
+.skip:focus { top: calc(env(safe-area-inset-top, 0px) + .75rem); transform: none; }
 
 /* Header */
 .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: var(--stage);
@@ -293,6 +294,12 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
 html[data-env-zoom] .mini-title b { white-space: normal; }
+/* large text: title gets the full width (no words split mid-word), controls sit on the row below */
+html[data-env-zoom="3"] .mini, html[data-env-zoom="4"] .mini, html[data-env-zoom="5"] .mini { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding-block: .5rem; }
+html[data-env-zoom="3"] .mini-title b, html[data-env-zoom="4"] .mini-title b, html[data-env-zoom="5"] .mini-title b { overflow-wrap: break-word; }
+html[data-env-zoom="3"] .tabs, html[data-env-zoom="4"] .tabs, html[data-env-zoom="5"] .tabs { padding-block: .4rem; }
+/* if the bar would still cover much of the screen (large text on a phone turned sideways), let it scroll with the page, like the header */
+.dock.unpinned { position: static; }
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -1127,6 +1134,20 @@ $('#miniClose').onclick = () => {
   const back = lastTrigger && lastTrigger.isConnected && lastTrigger.offsetParent !== null ? lastTrigger : $('h1:not([hidden])', $('[data-view]:not([hidden])'));
   if (back) back.focus({ preventScroll: true });
 };
+
+/* Keep the fixed bottom bar from hiding what has focus (WCAG 2.4.11): reserve its real height below
+   the page, and if it would cover more than 45% of the screen, let it scroll with the page instead. */
+(function(){
+  const dock = $('.dock');
+  function fit(){
+    dock.classList.remove('unpinned');
+    const h = dock.offsetHeight, tooTall = h > innerHeight * 0.45;
+    dock.classList.toggle('unpinned', tooTall);
+    document.documentElement.style.setProperty('--dock-h', tooTall ? '0px' : h + 'px');
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe($('.dock-in'));
+  addEventListener('resize', fit); fit();
+})();
 
 /* lock screen and notification controls (iPhone, Android) */
 if ('mediaSession' in navigator) {
