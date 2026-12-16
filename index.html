@@ -293,6 +293,17 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
 html[data-env-zoom] .mini-title b { white-space: normal; }
+/* Larger text: keep the player bar from covering the page. Title and status share one line (the
+   full title is also the heading on the page), and on narrow phones the buttons sit below it. */
+html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) .mini-title { display: flex; align-items: baseline; gap: .5rem; }
+html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) .mini-title b { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) #miniSub { flex-shrink: 0; }
+@media (max-width: 34rem) {
+  html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) .mini { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .5rem; padding-block: .5rem; }
+  html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) .mini-title { display: contents; }
+  html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) .mini-title b { flex-basis: 100%; }
+  html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) .mini-ctrls { flex-wrap: wrap; }
+}
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -1377,6 +1388,11 @@ $('#videoList').innerHTML = VIDEOS.map((v, i) =>
     ${v.ad ? `<a class="btn" href="${esc(v.ad)}" target="_blank" rel="noopener">Watch ${esc(v.title)} with audio description<span class="vh"> (opens in a new tab)</span></a>`
            : ''}
     <a class="btn ghost" href="#give">Support this work<span class="vh">: ${esc(v.title)}</span></a></li>`).join('');
+/* Program lineup: only promise audio description where a described version is linked */
+$$('.lineup li.video').forEach(li => {
+  const v = VIDEOS.find(x => x.title === $('b', li).textContent), a = $('a', li);
+  if (v && !v.ad && a) a.firstChild.textContent = 'About this video';
+});
 
 /* ============ give ============ */
 if (GIVE_URL) { const g = $('#giveLink'); g.href = GIVE_URL; g.target = '_blank'; g.rel = 'noopener'; g.removeAttribute('aria-disabled'); }
