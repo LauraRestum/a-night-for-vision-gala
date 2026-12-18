@@ -56,6 +56,9 @@ html[data-env-zoom="5"] { font-size: 200%; }
 /* very large text on narrow phones: let long words wrap, keep side margins at a fixed size */
 html[data-env-zoom="4"], html[data-env-zoom="5"] { overflow-wrap: anywhere; }
 html[data-env-zoom="4"] :is(.wrap, .top-in, .dock-in, .panel, .story-card, .spot, .sheet, .a11y), html[data-env-zoom="5"] :is(.wrap, .top-in, .dock-in, .panel, .story-card, .spot, .sheet, .a11y) { padding-inline: 16px; }
+@media (max-width: 26rem) { html[data-env-zoom="3"] :is(.wrap, .top-in, .dock-in, .panel, .sheet, .a11y) { padding-inline: 16px; } }
+/* larger text: buttons that wrap onto two lines stay rounded rectangles, not circles, and keep whole words */
+html[data-env-zoom] .btn { border-radius: 1.5rem; padding-inline: .9rem; }
 html[data-env-lines="wide"] body { line-height: 1.9; }
 html[data-env-lines="wide"] .read { line-height: 2.1; }
 html[data-env-lines="wide"] .read span.now { line-height: 1.7; }
@@ -293,6 +296,14 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 html[data-env-zoom="3"] .top, html[data-env-zoom="4"] .top, html[data-env-zoom="5"] .top { position: static; }
 @media (max-height: 30rem) { .top { position: static; } .tabs { padding-block: .3rem; } }
 html[data-env-zoom] .mini-title b { white-space: normal; }
+/* larger text: the player controls drop below the title instead of squeezing it to one letter per line */
+html[data-env-zoom] .mini { display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: .4rem; padding-block: .5rem; }
+html[data-env-zoom] .mini-title { flex: 1 1 8rem; }
+html[data-env-zoom] .mini-title b, html[data-env-zoom] #miniSub { display: inline; }
+html[data-env-zoom] #miniSub::before { content: " \00B7  "; content: " \00B7  " / ""; }
+/* largest sizes: one line for the title so the bar stays well under half the screen (full title is read to screen readers) */
+html[data-env-zoom="4"] .mini-title, html[data-env-zoom="5"] .mini-title { flex-basis: 12rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+html[data-env-zoom="4"] .mini-title b, html[data-env-zoom="5"] .mini-title b { white-space: nowrap; }
 html[data-env-zoom] .door, html[data-env-zoom] .story-card, html[data-env-zoom] .spot { overflow-wrap: anywhere; }
 .seg button, .btn, .pill { overflow-wrap: anywhere; }
 .stack, .videos, .tips, .spots, .stories, .view-head, .hero, .looks { grid-template-columns: minmax(0, 1fr); }
@@ -1156,6 +1167,9 @@ function route(){
   if (m) { view = 'story'; storyN = +m[1]; }
   if (!VIEWS.includes(view)) view = 'home';
   closeSheet(true);
+  /* the phone's Back gesture changes the page: never leave the photo viewer or settings open over it */
+  if (!$('#lb').hidden) LB.close(true);
+  if (!$('#a11yScrim').hidden) closeA11y(true);
   $$('[data-view]').forEach(s => s.hidden = s.dataset.view !== view);
   if (view === 'story') openStory(storyN);
   if (view === 'stories') renderStories();
@@ -1307,8 +1321,8 @@ const LB = (() => {
     announce('Photo ' + (i + 1) + ' of ' + list.length + ': ' + im.alt);
   }
   function open(images, k, from){ list = images; ret = from; box.hidden = false; syncInert(); document.body.style.overflow = 'hidden'; show(k); $('#lbClose').focus(); }
-  function close(){ box.hidden = true; syncInert(); document.body.style.overflow = ''; if (ret) ret.focus(); }
-  $('#lbClose').onclick = close;
+  function close(silent){ box.hidden = true; syncInert(); document.body.style.overflow = ''; if (ret && silent !== true) ret.focus(); }
+  $('#lbClose').onclick = () => close();
   $('#lbIn').onclick = () => { setScale(sc * 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbOut').onclick = () => { setScale(sc / 1.5); announce('Zoom ' + Math.round(sc * 100) + ' percent'); };
   $('#lbPrev').onclick = () => show(i - 1);
@@ -1339,7 +1353,7 @@ const LB = (() => {
     else if (e.key === '-') setScale(sc / 1.5);
     else if (e.key === 'Tab') trap(box, e);
   });
-  return { open };
+  return { open, close };
 })();
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]'); if (!z || !currentStory) return;
@@ -1422,7 +1436,7 @@ function applyPrefs(){
 }
 let a11yReturn = null;
 function openA11y(){ a11yReturn = document.activeElement; $('#a11yScrim').hidden = false; syncInert(); $('#a11yTitle').setAttribute('tabindex','-1'); $('#a11yTitle').focus(); }
-function closeA11y(){ $('#a11yScrim').hidden = true; syncInert(); if (a11yReturn) a11yReturn.focus(); }
+function closeA11y(silent){ $('#a11yScrim').hidden = true; syncInert(); if (a11yReturn && silent !== true) a11yReturn.focus(); }
 $('#a11yOpen').onclick = openA11y;
 $('#a11yScrim').addEventListener('click', e => {
   const set = e.target.closest('[data-set]'), tog = e.target.closest('[data-toggle]');
