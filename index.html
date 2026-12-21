@@ -281,6 +281,14 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .tabs a.give { background: var(--red); border-color: var(--red); color: var(--on-red); }
 .tabs a[aria-current="page"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+/* Large text on a small or sideways screen: if the bar with the player open would cover much of
+   the screen, the Home and Give bar joins the end of the page and only the player controls stay pinned */
+html.dock-flow .dock { position: static; }
+html.dock-flow .wrap { padding-bottom: calc(2rem + 76px); }
+html.dock-flow .mini { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; background: var(--stage); border-top: 1px solid var(--line);
+  display: flex; justify-content: center; padding: .5rem 1rem calc(.5rem + env(safe-area-inset-bottom, 0px)); }
+html.dock-flow .mini-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* Accessibility dialog */
 .a11y-scrim { position: fixed; inset: 0; z-index: 250; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .a11y { background: var(--stage); border: 1px solid var(--line); border-radius: 8px; width: min(28rem, 100%); max-height: 90vh; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem; }
@@ -1102,12 +1110,19 @@ const Player = (() => {
   };
 })();
 
+/* decide whether the bottom bar can stay pinned (see .dock-flow in the styles) */
+function fitDock(){
+  const r = document.documentElement, dock = $('.dock');
+  r.classList.toggle('dock-flow', false);
+  if (!$('#mini').hidden && dock.offsetHeight > innerHeight * 0.4) r.classList.add('dock-flow');
+}
+addEventListener('resize', () => fitDock());
 const PLAY_SVG = '<path d="M7 5l12 7-12 7z"/>', PAUSE_SVG = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
 function renderMini(){
   const s = Player.state, mini = $('#mini');
   const sig = s.cur ? [s.cur.name, s.loading, s.playing, s.rate, !!s.cur.segs].join('|') : '';
   if (sig === renderMini.last) return; renderMini.last = sig;
-  if (!s.cur) { mini.hidden = true; return; }
+  if (!s.cur) { mini.hidden = true; fitDock(); return; }
   mini.hidden = false;
   $('#miniTitle').textContent = s.cur.name;
   $('#miniSub').textContent = s.loading ? 'Loading' : s.playing ? 'Playing' : 'Paused';
@@ -1116,6 +1131,7 @@ function renderMini(){
   $('#miniRate').textContent = s.rate + '×';
   $('#miniRate').setAttribute('aria-label', 'Reading speed ' + s.rate + ' times. Change speed');
   $('#miniBack').setAttribute('aria-label', s.cur.segs ? 'Back 15 seconds' : 'Back one sentence');
+  fitDock();
 }
 $('#miniPlay').onclick = () => Player.toggle();
 $('#miniBack').onclick = () => Player.back();
@@ -1242,7 +1258,7 @@ function openStory(n){
   $('#storyKicker').textContent = s.n === 0 ? 'Start here' : s.hook;
   $('#h-story').textContent = s.name;
   let gi = 0;
-  $('#storyText').innerHTML = s.text.split(/\n\n+/).map(par => '<p>' + sentences(par).map(t => `<span data-i="${gi++}">${words(t)}</span>`).join(' ') + '</p>').join('');
+  $('#storyText').innerHTML = s.text.split(/\n\n+/).map(par => '<p>' + sentences(par).map(t => `<span data-i="${gi++}">${esc(t)}</span>`).join(' ') + '</p>').join('');
   const nt = $('#storyNote'); nt.hidden = !s.note; nt.textContent = s.note || '';
   const lk = $('#storyLooks'); lk.hidden = !s.looks;
   if (s.looks) { $('#looksH').textContent = 'What ' + s.name + ' looks like'; $('#looksP').textContent = s.looks; $('#looksPlay').textContent = 'Listen to the description'; }
@@ -1256,6 +1272,10 @@ function syncStory(){
   $$('#storyText > p > span').forEach(sp => sp.classList.toggle('now', !!(mine && +sp.dataset.i === st.idx && (st.playing || st.idx > 0))));
   $$('#storyText .w.cur').forEach(w => w.classList.remove('cur'));
   const sentNow = mine && $('#storyText > p > span.now');
+  /* Words get their own spans only in the sentence being read. Everywhere else the text stays
+     plain, so VoiceOver on iPhone moves through it by sentence, not one word per swipe. */
+  $$('#storyText > p > span').forEach(sp => { if (sp !== sentNow && sp.firstElementChild) sp.textContent = sp.textContent; });
+  if (sentNow && !sentNow.firstElementChild) sentNow.innerHTML = words(sentNow.textContent);
   if (sentNow) { let cw = null; for (const w of sentNow.children) { if (+w.dataset.s <= st.pos) cw = w; else break; } if (cw) cw.classList.add('cur'); }
   $('#storyPlay').textContent = mine && st.playing ? 'Pause' : (mine && st.idx > 0 ? 'Resume' : 'Play');
   const now = sentNow;
@@ -1419,6 +1439,7 @@ function applyPrefs(){
   const z = +(prefs.zoom || 1);
   $('#textUp').setAttribute('aria-disabled', String(z >= 5));
   $('#textDown').setAttribute('aria-disabled', String(z <= 1));
+  fitDock();
 }
 let a11yReturn = null;
 function openA11y(){ a11yReturn = document.activeElement; $('#a11yScrim').hidden = false; syncInert(); $('#a11yTitle').setAttribute('tabindex','-1'); $('#a11yTitle').focus(); }
