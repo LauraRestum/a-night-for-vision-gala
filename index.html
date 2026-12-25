@@ -1276,11 +1276,15 @@ function openStory(n){
   if (s.looks) { $('#looksH').textContent = 'What ' + s.name + ' looks like'; $('#looksP').textContent = s.looks; $('#looksPlay').textContent = 'Listen to the description'; }
   $('#looksPlay').removeAttribute('data-orig');
   $('#storyPics').innerHTML = (s.images || []).map((im, k) => `<figure><button class="zoomable" data-zoom="${k}" aria-label="Enlarge photo: ${esc(im.alt)}"><img src="${im.src}" alt="" loading="lazy"><span class="zoom-hint" aria-hidden="true">Enlarge</span></button>${im.cap ? `<figcaption>${esc(im.cap)}</figcaption>` : ''}</figure>`).join('');
-  syncStory();
+  follow.hold = true; syncStory(); follow.hold = false;
   const next = STORIES[STORIES.indexOf(s) + 1];
   $('#storyNext').hidden = !next;
 }
+const follow = { cur: null, el: null, playing: false, hold: false }; /* hold: the page is still being set up */
 function syncStory(){
+  /* measured before the words are redrawn below */
+  const was = follow.el && follow.el.isConnected && follow.el.getBoundingClientRect();
+  const following = !!was && was.height > 0 && was.bottom > 0 && was.top < innerHeight - (parseFloat(root.style.getPropertyValue('--dock-h')) || 0);
   const st = Player.state, mine = st.cur && currentStory && st.cur.name === currentStory.name;
   $$('#storyText > p > span').forEach(sp => sp.classList.toggle('now', !!(mine && +sp.dataset.i === st.idx && (st.playing || st.idx > 0))));
   $$('#storyText .w.cur').forEach(w => w.classList.remove('cur'));
@@ -1293,8 +1297,17 @@ function syncStory(){
   const pl = mine && st.playing ? 'Pause' : (mine && st.idx > 0 ? 'Resume' : 'Play');
   setText($('#storyPlay'), pl);
   if (currentStory) { const lb = pl + ' ' + currentStory.name + '’s story'; if ($('#storyPlay').getAttribute('aria-label') !== lb) $('#storyPlay').setAttribute('aria-label', lb); }
-  const now = sentNow;
-  if (now && st.playing) { const r = now.getBoundingClientRect(); if (r.top < 80 || r.bottom > innerHeight - Math.max(180, (parseFloat(root.style.getPropertyValue('--dock-h')) || 0) + 24)) now.scrollIntoView({ block: 'center', behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches || root.getAttribute('data-env-motion') === 'reduce') ? 'auto' : 'smooth' }); }
+  /* keep the text being read on screen, but only for a guest who is following it: anyone who has
+     scrolled or tabbed elsewhere stays where they are until the text is back in view */
+  const resumed = st.playing && !follow.playing; follow.playing = st.playing;
+  if (!sentNow || !st.playing || follow.hold || !sentNow.offsetParent) return;
+  const room = innerHeight - Math.max(180, (parseFloat(root.style.getPropertyValue('--dock-h')) || 0) + 24);
+  const target = sentNow.offsetHeight > room - 80 ? $('.w.cur', sentNow) || sentNow : sentNow;
+  const start = resumed || follow.cur !== st.cur, moved = follow.el !== target;
+  follow.cur = st.cur; follow.el = target;
+  if (!start && !(moved && following)) return;
+  const r = target.getBoundingClientRect();
+  if (r.top < 80 || r.bottom > room) target.scrollIntoView({ block: 'center', behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches || root.getAttribute('data-env-motion') === 'reduce') ? 'auto' : 'smooth' });
 }
 Player.on(syncStory);
 function playStory(s, chain){
