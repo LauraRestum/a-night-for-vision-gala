@@ -8,7 +8,7 @@ Static site: one `index.html`, plus `audio/` (ElevenLabs narration, MP3), `img/`
 - Views are sections with `data-view` (home, welcome, map, stories, story, program, watch, give). Navigation uses bare hash links (`#map`, `#story3`).
 - Editable content sits at the top of the script:
   - `SPOTS`: map locations (Rotunda, Beren Room, Great Hall, Upper Gallery, Bottom of the Stairs), each with `what`, `when`, `directions`, and optional `audio`.
-  - `STORIES`: Through My Eyes stories. Each has `name`, `hook` (banner title), `text` (paragraphs separated by blank lines; on-screen text must match the recording word for word), `audio`, `images` (with alt text), `looks` (visual description of the person) and `looksAudio`, and optional `note`.
+  - `STORIES`: Through My Eyes stories. Each has `name`, `hook` (banner title), `text` (paragraphs separated by blank lines; on-screen text must match the recording word for word), `audio`, `images` (with alt text, plus `w` and `h` pixel size so the page does not jump while photos load), `looks` (visual description of the person) and `looksAudio`, and optional `note`.
   - `VIDEOS`: the five gala videos; `ad` holds the audio-described link when available.
   - `PAGE_AUDIO`: recordings for page-level Listen buttons (welcome, menu, evening, fundaneed, aruba).
   - `GIVE_URL`: the GiveSmart giving page.
