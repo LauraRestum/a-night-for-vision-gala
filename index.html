@@ -1275,6 +1275,7 @@ function openSheet(id, from){
      ${s.extra ? '<div class="row"><a class="btn ghost" href="#stories">Hear Through My Eyes</a><a class="btn ghost" href="#story7">Read Luke&rsquo;s story</a></div>' : ''}
      <h3>How to get there</h3>${dir}`;
   $('#sheetListen').onclick = e => listen(e.currentTarget, { name: s.name, audio: s.audio || null, text: s.name + '. ' + s.what + (s.directions ? ' How to get there. ' + s.directions.join(' ') : '') });
+  linkListen($('#sheetListen'), s.name);
   $('#sheetScrim').hidden = false; syncInert();
   $('#sheetTitle').focus();
 }
@@ -1310,7 +1311,8 @@ function openStory(n){
   const nt = $('#storyNote'); nt.hidden = !s.note; nt.textContent = s.note || '';
   const lk = $('#storyLooks'); lk.hidden = !s.looks;
   if (s.looks) { $('#looksH').textContent = 'What ' + s.name + ' looks like'; $('#looksP').textContent = s.looks; $('#looksPlay').textContent = 'Listen to the description'; }
-  $('#looksPlay').removeAttribute('data-orig');
+  $('#looksPlay').removeAttribute('data-orig'); $('#looksPlay').removeAttribute('data-plays');
+  if (s.looks) linkListen($('#looksPlay'), 'What ' + s.name + ' looks like');
   $('#storyPics').innerHTML = (s.images || []).map((im, k) => `<figure><button class="zoomable" data-zoom="${k}" aria-label="Enlarge photo: ${esc(im.alt)}"><img src="${im.src}" alt=""${im.w ? ` width="${im.w}" height="${im.h}"` : ''} loading="lazy"><span class="zoom-hint" aria-hidden="true">Enlarge</span></button>${im.cap ? `<figcaption>${esc(im.cap)}</figcaption>` : ''}</figure>`).join('');
   follow.hold = true; syncStory(); follow.hold = false;
   const next = STORIES[STORIES.indexOf(s) + 1];
@@ -1546,18 +1548,23 @@ $('#a11yReset').onclick = () => { prefs = {}; store.set(A_KEY, prefs); applyPref
 function listen(btn, item){
   const st = Player.state;
   if (st.cur && st.cur.name === item.name) { Player.toggle(); return; }
-  if (!btn.dataset.orig) btn.dataset.orig = btn.textContent;
-  btn.dataset.plays = item.name;
+  linkListen(btn, item.name);
   Player.play(item);
 }
-Player.on(() => {
+/* tie a button to a recording by name, so its label is right even when the sound was started elsewhere */
+function linkListen(btn, name){
+  if (!btn.dataset.orig) btn.dataset.orig = btn.textContent;
+  btn.dataset.plays = name;
+  syncListen();
+}
+function syncListen(){
   const st = Player.state;
   $$('[data-plays]').forEach(b => {
     const mine = st.cur && st.cur.name === b.dataset.plays;
-    setText(b, mine ? (st.playing ? 'Pause' : 'Resume') : (b.dataset.orig || b.textContent));
-    if (!mine && b.dataset.orig) b.removeAttribute('data-plays');
+    setText(b, mine ? (st.playing ? 'Pause' : 'Resume') : b.dataset.orig);
   });
-});
+}
+Player.on(syncListen);
 
 /* ============ skip link: move focus to the page heading without changing the address ============ */
 $('.skip').addEventListener('click', e => {
