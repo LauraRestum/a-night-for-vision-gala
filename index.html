@@ -228,18 +228,22 @@ html[data-env-zoom="4"] .story-card > :first-child, html[data-env-zoom="5"] .sto
 .gallery figcaption { margin-top: .35rem; font-size: 1rem; }
 .zoomable { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; position: relative; border-radius: 4px; }
 .zoom-hint { pointer-events: none; position: absolute; right: .4rem; bottom: .4rem; background: rgba(0,0,0,.75); color: #fff; font-size: 1rem; font-weight: 600; padding: .2rem .5rem; border-radius: 999px; }
-.lb { position: fixed; inset: 0; z-index: 400; background: #000; display: flex; flex-direction: column; }
+.lb { position: fixed; inset: 0; z-index: 400; background: #000; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 .lb-top, .lb-bot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .6rem 1rem; color: #fff; background: #000; }
 .lb-top { padding-top: calc(.6rem + env(safe-area-inset-top, 0px)); }
 .lb-bot { padding-bottom: calc(.6rem + env(safe-area-inset-bottom, 0px)); flex-wrap: wrap; }
-.lb-stage { flex: 1; overflow: hidden; position: relative; touch-action: none; display: grid; place-items: center; }
+/* the photo always fits whole in its frame and keeps at least 45% of the screen; with large text the viewer scrolls instead */
+.lb-stage { flex: 1 0 45%; min-height: 45%; overflow: hidden; position: relative; touch-action: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .lb-stage img { max-width: 100%; max-height: 100%; transform-origin: center center; user-select: none; -webkit-user-drag: none; cursor: grab; }
 .lb button { min-width: 48px; min-height: 48px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); background: transparent; color: #fff; font-size: 1.25rem; font-weight: 700; cursor: pointer; }
-.lb-cap { flex: 1; min-width: 0; font-size: 1rem; }
+/* no room beside the buttons: the caption takes its own line rather than breaking mid-word */
+.lb-cap { flex: 1 1 8rem; min-width: min(8rem, 100%); font-size: 1rem; }
 /* the photo viewer is always black: keep its focus ring white in every theme (Light uses a black ring) */
 .lb :focus-visible { outline-color: #FFFFFF; }
 html[data-env-theme="hc"] .lb :focus-visible { outline-color: #FFD400; }
 .lb-ctrls { display: flex; gap: .5rem; }
+/* large text on a phone: buttons above the caption, so they are in reach without scrolling */
+@media (max-width: 34rem), (max-height: 500px) { html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) .lb-ctrls { order: -1; } html:is([data-env-zoom="3"], [data-env-zoom="4"], [data-env-zoom="5"]) .lb-bot { align-items: flex-start; } }
 .story-card .thumb { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; object-position: top; display: block; }
 .read { font-size: 1.1875rem; line-height: 1.75; }
 .read span { border-radius: 3px; transition: background .2s; }
